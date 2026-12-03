@@ -1,0 +1,51 @@
+[package]
+name = "nolvus-launcher"
+version = "0.2.17"
+description = "Nolvus Launcher"
+authors = ["Nolvus Guides"]
+edition = "2021"
+license = "UNLICENSED"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+tokio = { version = "1", features = ["net", "io-util", "time", "macros", "rt-multi-thread"] }
+ed25519-dalek = "2"
+sha2 = "0.10"
+sha1 = "0.10"
+base64 = "0.22"
+hex = "0.4"
+rand = "0.8"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+url = "2"
+futures-util = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Security_Cryptography",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Memory",
+] }
+webview2-com-sys = "0.39"
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Data_Xml_Dom", "UI_Notifications"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+
+[patch.crates-io]
+webview2-com-sys = { path = "vendor/webview2-com-sys" }

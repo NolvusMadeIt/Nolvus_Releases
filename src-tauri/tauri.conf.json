@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Nolvus Launcher",
+  "version": "0.2.17",
+  "identifier": "gg.nolvus.launcher",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Nolvus Launcher",
+        "width": 1330,
+        "height": 875,
+        "minWidth": 1100,
+        "minHeight": 720,
+        "decorations": false,
+        "resizable": true,
+        "center": true,
+        "label": "main",
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' https://cdn.discordapp.com data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyQUE1NTQwNDNGMTE4MUMKUldRY0dQRkRRRldxMG1lRWZrTzYra0lUWUpxWC80YTlTOUZWZTFGb09ZU1VxZGhsTEM0bngwVGYK",
+      "endpoints": [
+        "https://nolvusaddons.vercel.app/api/launcher/update?target={{target}}&arch={{arch}}&current_version={{current_version}}"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
