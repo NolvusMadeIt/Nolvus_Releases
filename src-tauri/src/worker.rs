@@ -206,8 +206,7 @@ pub async fn poll_guides(app: &AppHandle) {
 /// Is a newer signed launcher out? (Tauri updater check only, nothing is downloaded.)
 pub async fn check_launcher(app: &AppHandle) {
     use tauri_plugin_updater::UpdaterExt;
-    let token = match crate::secure_store::load_token() { Some(t) => t, None => return };
-    let up = match app.updater_builder().header("Authorization", format!("Bearer {token}")).and_then(|b| b.build()) { Ok(u) => u, Err(_) => return };
+    let up = match app.updater_builder().build() { Ok(u) => u, Err(_) => return };
     match up.check().await {
         Ok(Some(u)) => crate::updates::set_launcher_update(Some(u.version)),
         Ok(None) => crate::updates::set_launcher_update(None),
@@ -284,12 +283,13 @@ pub fn start(app: AppHandle) {
                         Ok(r) => {
                             let summary = crate::repo::status(false).await;
                             let _ = app_guides.emit("nolvus://guides", json!({ "group": r.group, "title": r.title, "files": r.files, "action": r.action, "summary": summary, "auto": true }));
-                            crate::updates::show_toast(&app_guides, "Guides updated", &format!("{} guides were updated.", r.title));
+                            crate::updates::show_toast(&app_guides, "Nolvus updated", &(if r.group == "addon" { "The Nolvus addon was updated.".to_string() } else { format!("{} guides were updated.", r.title) }));
                         }
                         Err(e) => { let _ = app_guides.emit("nolvus://note", json!({ "error": format!("Guides ({id}): {e}") })); }
                     }
                 }
             }
+            check_launcher(&app_guides).await;
             let secs = if waiting { WAIT_WOW_SECS } else { GUIDE_SECS };
             tokio::select! {
                 _ = tokio::time::sleep(std::time::Duration::from_secs(secs)) => {}

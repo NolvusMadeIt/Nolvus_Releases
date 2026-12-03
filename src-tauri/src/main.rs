@@ -1,4 +1,4 @@
-﻿// Nolvus Launcher: Discord sign-in, daily license, signed addon installs and updates, news. Lives in the tray.
+// Nolvus Launcher: Discord sign-in, daily license, signed addon installs and updates, news. Lives in the tray.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
@@ -262,10 +262,7 @@ fn replace_self(bytes: &[u8]) -> Result<(), String> {
 #[tauri::command]
 async fn check_self_update(app: AppHandle, install_now: bool) -> Result<Value, String> {
     use tauri_plugin_updater::UpdaterExt;
-    let token = secure_store::load_token().ok_or("NOT_SIGNED_IN")?;
-    let updater = app.updater_builder()
-        .header("Authorization", format!("Bearer {token}")).map_err(|e| e.to_string())?
-        .build().map_err(|e| e.to_string())?;
+    let updater = app.updater_builder().build().map_err(|e| e.to_string())?;
     match updater.check().await.map_err(|e| e.to_string())? {
         None => { updates::set_launcher_update(None); Ok(json!({ "available": false })) }
         Some(u) => {

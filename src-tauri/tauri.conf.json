@@ -50,7 +50,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyQUE1NTQwNDNGMTE4MUMKUldRY0dQRkRRRldxMG1lRWZrTzYra0lUWUpxWC80YTlTOUZWZTFGb09ZU1VxZGhsTEM0bngwVGYK",
       "endpoints": [
-        "https://nolvusaddons.vercel.app/api/launcher/update?target={{target}}&arch={{arch}}&current_version={{current_version}}"
+        "https://github.com/NolvusMadeIt/Nolvus_Releases/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

@@ -1,4 +1,4 @@
-﻿//! Guides straight from the public Nolvus repo: the Alliance or Horde guide folder plus the shared guides folder.
+//! Guides straight from the public Nolvus repo: the Alliance or Horde guide folder plus the shared guides folder.
 //! The launcher compares every file with the repo (git blob hash), downloads only what differs, and keeps the folders current.
 use futures_util::StreamExt;
 use serde_json::{json, Value};
@@ -18,7 +18,16 @@ pub const GROUPS: [(&str, &str, &str); 2] = [
     ("horde", "Horde", "NolvusQuests_Guides_Horde"),
 ];
 
-fn folders(group: &str) -> Option<Vec<String>> {
+const ADDON: &str = "addon";
+const PREFIX: &str = "NolvusQuests";
+
+fn is_guide_folder(top: &str) -> bool { top == SHARED || GROUPS.iter().any(|g| g.2 == top) }
+
+fn folders(group: &str, remote: &BTreeMap<String, String>) -> Option<Vec<String>> {
+    if group == ADDON {
+        let tops: BTreeSet<String> = remote.keys().filter_map(|k| k.split('/').next()).filter(|t| !is_guide_folder(t)).map(|t| t.to_string()).collect();
+        return Some(tops.into_iter().collect());
+    }
     GROUPS.iter().find(|g| g.0 == group).map(|g| vec![SHARED.to_string(), g.2.to_string()])
 }
 
@@ -58,12 +67,12 @@ async fn tree(force: bool) -> Result<BTreeMap<String, String>, String> {
     if !res.status().is_success() { return Err(format!("GitHub answered {}", res.status())); }
     let v: Value = res.json().await.map_err(|e| e.to_string())?;
     if v["truncated"] == true { return Err("The repo listing was too large to read.".into()); }
-    let all: Vec<String> = GROUPS.iter().map(|g| g.2.to_string()).chain(std::iter::once(SHARED.to_string())).collect();
     let mut m = BTreeMap::new();
     for e in v["tree"].as_array().cloned().unwrap_or_default() {
         if e["type"] != "blob" { continue; }
         let (p, s) = (e["path"].as_str().unwrap_or(""), e["sha"].as_str().unwrap_or(""));
-        if path_ok(p, &all) { m.insert(p.to_string(), s.to_string()); }
+        let top = p.split('/').next().unwrap_or("").to_string();
+        if top.starts_with(PREFIX) && path_ok(p, &[top]) { m.insert(p.to_string(), s.to_string()); }
     }
     *cache().lock().map_err(|e| e.to_string())? = Some((now, m.clone()));
     Ok(m)
@@ -89,7 +98,7 @@ struct Plan { download: Vec<String>, stale: Vec<PathBuf>, new_folder: bool, toc_
 
 fn plan(addons: &Path, remote: &BTreeMap<String, String>, group: &str) -> Plan {
     let mut p = Plan { download: vec![], stale: vec![], new_folder: false, toc_changed: false };
-    for folder in folders(group).unwrap_or_default() {
+    for folder in folders(group, remote).unwrap_or_default() {
         if !addons.join(&folder).is_dir() { p.new_folder = true; }
         let local = local_files(addons, &folder);
         let prefix = format!("{folder}/");
@@ -108,6 +117,7 @@ fn plan(addons: &Path, remote: &BTreeMap<String, String>, group: &str) -> Plan {
 }
 
 fn installed_on_disk(addons: &Path, group: &str) -> bool {
+    if group == ADDON { return addons.join(PREFIX).is_dir() && crate::wow::toc_version(&addons.join(PREFIX)).is_some(); }
     GROUPS.iter().find(|g| g.0 == group).map(|g| addons.join(g.2).is_dir() && crate::wow::toc_version(&addons.join(g.2)).is_some()).unwrap_or(false)
 }
 
@@ -130,6 +140,18 @@ pub async fn status(force: bool) -> Value {
         }
         groups.push(json!({ "groupId": id, "title": title, "installed": installed, "version": version, "update": update, "changed": changed }));
     }
+    if let Some(a) = addons.clone() {
+        let installed = installed_on_disk(&a, ADDON);
+        let version = crate::wow::toc_version(&a.join(PREFIX));
+        let mut update = false;
+        let mut changed = 0usize;
+        if let (true, Ok(r)) = (installed, remote.as_ref()) {
+            let (r2, a2) = (r.clone(), a.clone());
+            let pl = tauri::async_runtime::spawn_blocking(move || plan(&a2, &r2, ADDON)).await.ok();
+            if let Some(pl) = pl { changed = pl.download.len() + pl.stale.len(); update = changed > 0; }
+        }
+        groups.push(json!({ "groupId": ADDON, "title": "Addon", "installed": installed, "version": version, "update": update, "changed": changed }));
+    }
     json!({ "groups": groups, "gameFound": addons.is_some(), "error": err, "checked": crate::license::now() })
 }
 
@@ -138,13 +160,13 @@ pub struct Synced { pub group: String, pub title: String, pub files: usize, pub 
 /// Installs or updates one group's folders from the repo.
 pub async fn sync(group: &str) -> Result<Synced, String> {
     let _g = busy().lock().await;
-    let allowed = folders(group).ok_or("Unknown guide group")?;
-    let title = GROUPS.iter().find(|g| g.0 == group).map(|g| g.1).unwrap_or("Guides").to_string();
+    let title = if group == ADDON { "Addon".to_string() } else { GROUPS.iter().find(|g| g.0 == group).map(|g| g.1).unwrap_or("Guides").to_string() };
     let addons = crate::wow::addons_dir(GAME).ok_or("Game folder not found. Set it in Settings.")?;
     let remote = tree(true).await?;
+    let allowed = folders(group, &remote).ok_or("Unknown guide group")?;
     let (r2, a2, g2) = (remote.clone(), addons.clone(), group.to_string());
     let pl = tauri::async_runtime::spawn_blocking(move || plan(&a2, &r2, &g2)).await.map_err(|e| e.to_string())?;
-    if !remote.keys().any(|k| k.starts_with(&format!("{}/", allowed[1]))) { return Err("These guides are not in the repo yet.".into()); }
+    if group != ADDON && !remote.keys().any(|k| k.starts_with(&format!("{}/", allowed[1]))) { return Err("These guides are not in the repo yet.".into()); }
 
     let c = client();
     let results: Vec<Result<(String, Vec<u8>), String>> = futures_util::stream::iter(pl.download.iter().cloned().map(|path| {
